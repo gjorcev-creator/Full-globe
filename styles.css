@@ -414,6 +414,12 @@ p, h1, h2, h3 { margin: 0; }
 .analysis-citations { margin: 10px 0 0; padding-left: 17px; color: var(--accent); }
 .analysis-citations li { margin-top: 5px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .analysis-citations a { text-underline-offset: 3px; }
+.brief-group + .brief-group { margin-top: 20px; }
+.brief-group h4, .brief-points h4 { margin: 0 0 5px; font-size: 15px; }
+.brief-group h4 span, .brief-record time { color: var(--muted); font-size: 13px; }
+.brief-record + .brief-record { margin-top: 12px; }
+.brief-products, .brief-points { margin: 6px 0 0; padding-left: 22px; }
+.brief-products li { margin-top: 4px; font-size: 14px; }
 
 .source-list { padding: 0; margin: 0; list-style: none; }
 .source-list li { padding: 12px 0; }

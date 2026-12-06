@@ -15,23 +15,27 @@ const ANALYSIS_NOTICES = {
 function Section({ title, content, empty, sources }) {
   const value = typeof content === "string" ? content.trim() : "";
   const available = value && !/^No .+ (available|data)\.?$|^Reserved for manual input\.?$|^Cross-check confidence unavailable\.?$/i.test(value);
-  const citations = Array.isArray(sources) ? sources.flatMap((source) => {
-    const url = articleUrl(source?.url);
-    return url && typeof source.title === "string" ? [{ ...source, url }] : [];
-  }) : [];
 
   return (
     <section className="profile-section">
       <h3>{title}</h3>
       <p className={available ? undefined : "muted"}>{available ? value : empty}</p>
-      {available && citations.length > 0 && (
-        <ul className="analysis-citations" aria-label={`Sources for ${title}`}>
-          {citations.map(({ title: sourceTitle, url }) => (
-            <li key={url}><a href={url} target="_blank" rel="noreferrer">{sourceTitle}</a></li>
-          ))}
-        </ul>
-      )}
+      {available && <Citations sources={sources} label={title} />}
     </section>
+  );
+}
+
+function Citations({ sources, label }) {
+  const citations = Array.isArray(sources) ? sources.flatMap((source) => {
+    const url = articleUrl(source?.url);
+    return url && typeof source.title === "string" ? [{ ...source, url }] : [];
+  }) : [];
+  return citations.length > 0 && (
+    <ul className="analysis-citations" aria-label={`Sources for ${label}`}>
+      {citations.map(({ title, url }) => (
+        <li key={url}><a href={url} target="_blank" rel="noreferrer">{title}</a></li>
+      ))}
+    </ul>
   );
 }
 
@@ -70,6 +74,71 @@ function SourceList({ title, items, linkField, empty }) {
       ) : <p className="muted">{empty}</p>}
     </section>
   );
+}
+
+function TradeDirection({ title, trade }) {
+  return <div className="brief-record"><strong>{title}</strong>
+    {trade?.products?.length ? <>
+      <ol className="brief-products">{trade.products.map((product) => <li key={product}>{product}</li>)}</ol>
+      <Citations sources={trade.sources} label={title} />
+    </> : <p className="muted">No verified product ranking is available.</p>}
+  </div>;
+}
+
+function BilateralSections({ brief }) {
+  const { meetings = [], trade, diaspora = [] } = brief.reminder || {};
+  const points = brief.talkingPoints || [];
+  if (brief.status === "not_applicable") {
+    return <>
+      <Section title="Reminder" empty="Select a partner country to see bilateral information with North Macedonia." />
+      <Section title="Talking points" empty="Talking points are shown in the partner’s profile." />
+    </>;
+  }
+
+  return <>
+    <section className="profile-section" aria-labelledby="bilateral-reminder-title">
+      <h3 id="bilateral-reminder-title">Reminder</h3>
+      <div className="brief-group">
+        <h4>Recent meetings with North Macedonia</h4>
+        {meetings.length ? meetings.map(({ date, participants, discussion, sources }) => (
+          <div className="brief-record" key={`${date}-${participants}`}>
+            <time dateTime={date}>{date}</time>
+            <p><strong>{participants}</strong></p>
+            <p>{discussion}</p>
+            <Citations sources={sources} label={`Meeting on ${date}`} />
+          </div>
+        )) : <p className="muted">No verified meeting details are available for the past two years.</p>}
+      </div>
+      <div className="brief-group">
+        <h4>Trade with North Macedonia {trade && <span>· {trade.year}</span>}</h4>
+        <TradeDirection title="Top exports from North Macedonia" trade={trade?.exports} />
+        <TradeDirection title="Top imports into North Macedonia" trade={trade?.imports} />
+      </div>
+      <div className="brief-group">
+        <h4>North Macedonian diaspora</h4>
+        {diaspora.length ? diaspora.map(({ year, count, measure, sources }) => (
+          <div className="brief-record" key={`${year}-${measure}`}>
+            <p><strong>{count.toLocaleString()}</strong> · {year}</p>
+            <p>{measure}</p>
+            <Citations sources={sources} label={`Diaspora statistics for ${year}`} />
+          </div>
+        )) : <p className="muted">No verified diaspora figure is available for this profile.</p>}
+      </div>
+    </section>
+    <section className="profile-section" aria-labelledby="bilateral-talking-title">
+      <h3 id="bilateral-talking-title">Talking points</h3>
+      {points.length ? <ol className="brief-points">
+        {points.map(({ title, rationale, mkInstitution, counterpartInstitution, sources }) => (
+          <li className="brief-record" key={title}>
+            <h4>{title}</h4>
+            <p>{rationale}</p>
+            <p className="muted">Suggested counterparts: {mkInstitution} · {counterpartInstitution}</p>
+            <Citations sources={sources} label={title} />
+          </li>
+        ))}
+      </ol> : <p className="muted">No sourced talking points are available for this profile.</p>}
+    </section>
+  </>;
 }
 
 export default function CountryDrawer({ name, profile, onClose, onRetry }) {
@@ -134,8 +203,10 @@ export default function CountryDrawer({ name, profile, onClose, onRetry }) {
         {data && section === "analysis" && <>
           <Section title="Media analysis" content={data.mediaAnalysis} sources={references?.mediaAnalysis} empty="Media analysis is unavailable." />
           <Section title="Confidence note" content={data.confidenceNote} sources={references?.confidenceNote} empty="No confidence assessment is available." />
-          <Section title="Reminder" content={data.reminder} empty="No reminder has been added." />
-          <Section title="Talking points" content={data.talkingPoints} empty="No talking points have been added." />
+          {data.bilateralBrief ? <BilateralSections brief={data.bilateralBrief} /> : <>
+            <Section title="Reminder" content={data.reminder} empty="No reminder has been added." />
+            <Section title="Talking points" content={data.talkingPoints} empty="No talking points have been added." />
+          </>}
         </>}
       </div>
     </aside>
