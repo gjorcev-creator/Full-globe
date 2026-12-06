@@ -115,7 +115,7 @@ function BilateralSections({ brief }) {
         <TradeDirection title="Top imports into North Macedonia" trade={trade?.imports} />
       </div>
       <div className="brief-group">
-        <h4>North Macedonian diaspora</h4>
+        <h4>Diaspora from Macedonia</h4>
         {diaspora.length ? diaspora.map(({ year, count, measure, sources }) => (
           <div className="brief-record" key={`${year}-${measure}`}>
             <p><strong>{count.toLocaleString()}</strong> · {year}</p>
