@@ -5,6 +5,7 @@ import CountryDrawer from "./CountryDrawer";
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://globe-api-42cp.onrender.com").replace(/\/+$/, "");
 const EARTH_TEXTURE = "https://unpkg.com/three-globe@2.45.7/example/img/earth-blue-marble.jpg";
 const WORLD_VIEW = { lat: 13, lng: 12, altitude: 2.05 };
+const COUNTRY_ZOOM_DURATION = 850;
 const EUROPEAN_UNION = {
   properties: { name: "European Union" },
   label: "Европската Унија",
@@ -39,7 +40,8 @@ function searchKey(value) {
   return value.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
 }
 
-function countryCenter(feature) {
+function countryView(feature, size) {
+  if (feature.view) return feature.view;
   const { type, coordinates } = feature.geometry;
   const rings = type === "Polygon" ? [coordinates[0]] : coordinates.map((polygon) => polygon[0]);
   const ring = rings.reduce((longest, next) => next.length > longest.length ? next : longest, []);
@@ -51,7 +53,14 @@ function countryCenter(feature) {
     y += Math.sin(lng * Math.PI / 180);
     latitude += lat;
   }
-  return { lat: latitude / ring.length, lng: Math.atan2(y, x) * 180 / Math.PI };
+  const lat = latitude / ring.length;
+  const lng = Math.atan2(y, x) * 180 / Math.PI;
+  const radius = ring.reduce((furthest, [pointLng, pointLat]) => {
+    const longitudeOffset = ((pointLng - lng + 540) % 360 - 180) * Math.cos(lat * Math.PI / 180);
+    return Math.max(furthest, Math.hypot(pointLat - lat, longitudeOffset));
+  }, 0);
+  const aspectFactor = size ? Math.max(1, size.height / size.width) : 1;
+  return { lat, lng, altitude: Math.min(1.5, Math.max(0.32, radius * aspectFactor / 25)) };
 }
 
 class GlobeBoundary extends Component {
@@ -84,6 +93,7 @@ export default function GlobeView() {
   const [showResults, setShowResults] = useState(false);
   const [hovered, setHovered] = useState(null);
   const [selected, setSelected] = useState(null);
+  const [drawerCountry, setDrawerCountry] = useState(null);
   const [profile, setProfile] = useState({ status: "idle" });
   const [profileAttempt, setProfileAttempt] = useState(0);
 
@@ -157,6 +167,17 @@ export default function GlobeView() {
     };
   }, [selected, profileAttempt]);
 
+  useEffect(() => {
+    if (!selected) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!globeRef.current || reducedMotion) {
+      setDrawerCountry(selected);
+      return;
+    }
+    const timer = setTimeout(() => setDrawerCountry(selected), COUNTRY_ZOOM_DURATION);
+    return () => clearTimeout(timer);
+  }, [selected]);
+
   const sortedCountries = useMemo(() =>
     [...countries, EUROPEAN_UNION].sort((a, b) => countryLabel(a).localeCompare(countryLabel(b))), [countries]);
   const searchTerm = searchKey(query.trim());
@@ -177,12 +198,14 @@ export default function GlobeView() {
     openerRef.current = trigger;
     setHovered(null);
     setProfile({ status: "loading" });
+    setDrawerCountry(null);
     setSelected(feature);
-    moveCamera(feature.view || { ...countryCenter(feature), altitude: 1.75 });
+    moveCamera(countryView(feature, size), COUNTRY_ZOOM_DURATION);
   }
 
   function closeCountry() {
     setSelected(null);
+    setDrawerCountry(null);
     setProfile({ status: "idle" });
     requestAnimationFrame(() => {
       if (openerRef.current?.isConnected && openerRef.current !== searchRef.current) {
@@ -312,6 +335,10 @@ export default function GlobeView() {
             })}
           </section>
 
+          <div className="atlas-flag">
+            <img src={`${import.meta.env.BASE_URL}macedonia-woven-flag.webp`} alt="Flag of North Macedonia" width="540" height="360" />
+          </div>
+
           {geometryState === "error" && (
             <div className="geometry-error" role="status">
               Country boundaries could not load. <button type="button" onClick={retryBoundaries}>Try again</button>
@@ -334,13 +361,13 @@ export default function GlobeView() {
                 atmosphereAltitude={0.16}
                 onGlobeReady={() => resetGlobe(0)}
                 polygonsData={countries}
-                polygonStrokeColor={() => "rgba(176,216,255,0.5)"}
+                polygonStrokeColor={(feature) => feature === selected ? "#fff0a8" : "rgba(248,195,83,0.88)"}
                 polygonCapColor={(feature) => {
-                  if (feature === selected) return "rgba(151,45,70,0.48)";
-                  if (feature === hovered) return "rgba(151,45,70,0.34)";
+                  if (feature === selected) return "rgba(112,15,43,0.66)";
+                  if (feature === hovered) return "rgba(138,25,52,0.47)";
                   return "rgba(80,140,255,0.04)";
                 }}
-                polygonSideColor={(feature) => feature === selected ? "#9d4155" : "rgba(0,0,0,0)"}
+                polygonSideColor={(feature) => feature === selected ? "#6b122b" : "rgba(0,0,0,0)"}
                 polygonAltitude={(feature) => feature === selected ? 0.027 : feature === hovered ? 0.017 : 0.004}
                 onPolygonHover={(feature) => setHovered(feature || null)}
                 onPolygonClick={(feature, event) => {
@@ -362,7 +389,7 @@ export default function GlobeView() {
         </section>
       </div>
 
-      {selected && (
+      {selected && drawerCountry === selected && (
         <CountryDrawer
           name={countryLabel(selected)} profile={profile} onClose={closeCountry}
           onRetry={() => { setProfile({ status: "loading" }); setProfileAttempt((attempt) => attempt + 1); }}
