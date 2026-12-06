@@ -5,11 +5,19 @@ import CountryDrawer from "./CountryDrawer";
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://globe-api-42cp.onrender.com").replace(/\/+$/, "");
 const EARTH_TEXTURE = "https://unpkg.com/three-globe@2.45.7/example/img/earth-blue-marble.jpg";
 const WORLD_VIEW = { lat: 13, lng: 12, altitude: 2.05 };
-const FEATURED_COUNTRIES = [
-  { name: "United States", region: "North America", flag: "🇺🇸" },
-  { name: "France", region: "Europe", flag: "🇫🇷" },
-  { name: "Macedonia", label: "North Macedonia", region: "Europe", flag: "🇲🇰" },
+const EUROPEAN_UNION = {
+  properties: { name: "European Union" },
+  label: "Европската Унија",
+  flag: "🇪🇺",
+  view: { lat: 50, lng: 12, altitude: 1.5 },
+  aliases: ["EU", "ЕУ", "Европска Унија"]
+};
+const QUICK_PROFILES = [
+  { properties: { name: "Macedonia" }, label: "Македонија", flag: "🇲🇰", view: { lat: 42, lng: 22, altitude: 1.75 }, aliases: ["Северна Македонија"] },
+  { properties: { name: "United States" }, label: "САД", flag: "🇺🇸", view: { lat: 39, lng: -98, altitude: 1.75 }, aliases: ["Америка"] },
+  EUROPEAN_UNION,
 ];
+const QUICK_SEARCH_NAMES = new Map(QUICK_PROFILES.map(({ properties, label, aliases }) => [properties.name, [label, ...aliases]]));
 const COUNTRY_ALIASES = {
   "North Macedonia": "Macedonia",
   "United States of America": "United States",
@@ -150,16 +158,13 @@ export default function GlobeView() {
   }, [selected, profileAttempt]);
 
   const sortedCountries = useMemo(() =>
-    [...countries].sort((a, b) => countryLabel(a).localeCompare(countryLabel(b))), [countries]);
+    [...countries, EUROPEAN_UNION].sort((a, b) => countryLabel(a).localeCompare(countryLabel(b))), [countries]);
   const searchTerm = searchKey(query.trim());
   const results = searchTerm
     ? sortedCountries.filter((feature) =>
-      searchKey(countryLabel(feature)).includes(searchTerm) ||
-      searchKey(feature.properties.name).includes(searchTerm)).slice(0, 8)
+      [countryLabel(feature), feature.properties.name, ...(QUICK_SEARCH_NAMES.get(countryName(feature)) || [])]
+        .some((name) => searchKey(name).includes(searchTerm))).slice(0, 8)
     : sortedCountries;
-  const featured = FEATURED_COUNTRIES.map((item) => ({
-    ...item, feature: sortedCountries.find((feature) => countryName(feature) === item.name),
-  }));
 
   function moveCamera(view, duration = 700) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) duration = 0;
@@ -173,7 +178,7 @@ export default function GlobeView() {
     setHovered(null);
     setProfile({ status: "loading" });
     setSelected(feature);
-    moveCamera({ ...countryCenter(feature), altitude: 1.75 });
+    moveCamera(feature.view || { ...countryCenter(feature), altitude: 1.75 });
   }
 
   function closeCountry() {
@@ -292,15 +297,19 @@ export default function GlobeView() {
           </div>
 
           <section className="featured" aria-labelledby="featured-title">
-            <h2 id="featured-title">Explore a country</h2>
-            {featured.map(({ name, label, region, flag, feature }) => (
-              <button className="country-link" type="button" key={name} disabled={!feature}
-                onClick={(event) => selectCountry(feature, event.currentTarget)}>
-                <span className="country-flag" aria-hidden="true">{flag}</span>
-                <span className="country-link-text"><strong>{label || name}</strong><small>{region}</small></span>
-                <span className="link-arrow" aria-hidden="true" />
-              </button>
-            ))}
+            <h2 id="featured-title">Брзи пребарувања</h2>
+            {QUICK_PROFILES.map((shortcut) => {
+              const name = countryName(shortcut);
+              const profile = sortedCountries.find((feature) => countryName(feature) === name) || shortcut;
+              return (
+                <button className="country-link" type="button" key={name}
+                  onClick={(event) => selectCountry(profile, event.currentTarget)}>
+                  <span className="country-flag" aria-hidden="true">{shortcut.flag}</span>
+                  <span className="country-link-text"><strong>{shortcut.label}</strong></span>
+                  <span className="link-arrow" aria-hidden="true" />
+                </button>
+              );
+            })}
           </section>
 
           {geometryState === "error" && (
