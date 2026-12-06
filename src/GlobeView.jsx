@@ -80,12 +80,22 @@ export default function GlobeView() {
   const [profileAttempt, setProfileAttempt] = useState(0);
 
   useEffect(() => {
+    const stage = stageRef.current;
+    // Safari can start viewport scrolling before touch-action on the canvas takes effect.
+    function keepTouchOnGlobe(event) {
+      if (event.cancelable) event.preventDefault();
+    }
+    stage.addEventListener("touchmove", keepTouchOnGlobe, { passive: false });
+
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       if (width && height) setSize({ width, height });
     });
-    observer.observe(stageRef.current);
-    return () => observer.disconnect();
+    observer.observe(stage);
+    return () => {
+      stage.removeEventListener("touchmove", keepTouchOnGlobe);
+      observer.disconnect();
+    };
   }, []);
 
   useEffect(() => {

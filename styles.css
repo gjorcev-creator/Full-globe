@@ -13,6 +13,7 @@
 }
 
 * { box-sizing: border-box; }
+html { overscroll-behavior-y: none; }
 body { margin: 0; min-width: 280px; }
 button, input { font: inherit; }
 button { color: inherit; cursor: pointer; }
@@ -295,7 +296,7 @@ p, h1, h2, h3 { margin: 0; }
     radial-gradient(circle at 42px 83px, #566c88 0.5px, transparent 1.3px) 12px 4px / 119px 179px;
   opacity: 0.5;
 }
-.map-stage { overflow: hidden; touch-action: none; }
+.map-stage { overflow: hidden; touch-action: none; overscroll-behavior: contain; }
 .map-stage canvas { display: block; touch-action: none; }
 
 .map-caption, .map-controls, .map-help, .map-message {
