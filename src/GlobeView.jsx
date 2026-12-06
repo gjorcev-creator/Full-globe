@@ -66,6 +66,8 @@ export default function GlobeView() {
   const stageRef = useRef(null);
   const searchRef = useRef(null);
   const openerRef = useRef(null);
+  const touchGesture = useRef(null);
+  const suppressedTouches = useRef(new WeakSet());
   const [size, setSize] = useState(null);
   const [countries, setCountries] = useState([]);
   const [geometryState, setGeometryState] = useState("loading");
@@ -111,7 +113,7 @@ export default function GlobeView() {
     if (!selected) return;
     const controller = new AbortController();
     let active = true;
-    const timer = setTimeout(() => controller.abort(), 25000);
+    const timer = setTimeout(() => controller.abort(), 35000);
 
     async function loadProfile() {
       try {
@@ -191,6 +193,28 @@ export default function GlobeView() {
   function retryBoundaries() {
     setGeometryState("loading");
     setGeometryAttempt((attempt) => attempt + 1);
+  }
+
+  function handlePointerDown(event) {
+    if (event.pointerType !== "touch") return;
+    if (event.isPrimary) {
+      touchGesture.current = { x: event.clientX, y: event.clientY, moved: false };
+    } else if (touchGesture.current) {
+      touchGesture.current.moved = true;
+    }
+  }
+
+  function trackTouch(event) {
+    if (event.pointerType !== "touch" || !event.isPrimary || !touchGesture.current) return;
+    const gesture = touchGesture.current;
+    if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) > 8) gesture.moved = true;
+  }
+
+  function handlePointerUp(event) {
+    trackTouch(event);
+    if (event.pointerType === "touch" && touchGesture.current?.moved) {
+      suppressedTouches.current.add(event.nativeEvent);
+    }
   }
 
   return (
@@ -278,7 +302,8 @@ export default function GlobeView() {
 
         <section className="map" aria-label="Interactive world globe">
           <div className="map-light" aria-hidden="true" />
-          <div className="map-stage" ref={stageRef}>
+          <div className="map-stage" ref={stageRef} onPointerDownCapture={handlePointerDown}
+            onPointerMoveCapture={trackTouch} onPointerUpCapture={handlePointerUp}>
             <GlobeBoundary>
               {size && <Globe
                 ref={globeRef}
@@ -299,7 +324,9 @@ export default function GlobeView() {
                 polygonSideColor={(feature) => feature === selected ? "#9d4155" : "rgba(0,0,0,0)"}
                 polygonAltitude={(feature) => feature === selected ? 0.027 : feature === hovered ? 0.017 : 0.004}
                 onPolygonHover={(feature) => setHovered(feature || null)}
-                onPolygonClick={(feature) => selectCountry(feature, searchRef.current)}
+                onPolygonClick={(feature, event) => {
+                  if (!suppressedTouches.current.has(event)) selectCountry(feature, searchRef.current);
+                }}
               />}
             </GlobeBoundary>
           </div>

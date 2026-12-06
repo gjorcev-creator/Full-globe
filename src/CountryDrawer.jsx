@@ -58,6 +58,11 @@ function SourceList({ title, items, linkField, empty }) {
                 {typeof entry.source === "string" && <p className="source-publisher">{entry.source}</p>}
                 {url ? <a href={url} target="_blank" rel="noreferrer">{entry.title} <span className="link-arrow" aria-hidden="true" /></a> : <strong>{entry.title}</strong>}
                 {typeof entry.relevance === "string" && <p>{entry.relevance}</p>}
+                {typeof entry.analysis?.summary === "string" && <div className="article-analysis">
+                  <p><strong>AI summary</strong> {entry.analysis.summary}</p>
+                  {entry.analysis.significance && <p><strong>Why it matters</strong> {entry.analysis.significance}</p>}
+                  {entry.analysis.caveat && <p><strong>Limits of the reporting</strong> {entry.analysis.caveat}</p>}
+                </div>}
               </li>
             );
           })}
@@ -79,7 +84,9 @@ export default function CountryDrawer({ name, profile, onClose, onRetry }) {
 
   const data = profile.body;
   const references = data?.analysisSources;
-  const notice = Object.hasOwn(ANALYSIS_NOTICES, data?.analysisStatus) ? ANALYSIS_NOTICES[data.analysisStatus] : undefined;
+  const notice = data?.analysisIssue === "provider_quota"
+    ? "AI analysis is paused because the provider quota has been reached. Available reporting is shown under News & sources."
+    : Object.hasOwn(ANALYSIS_NOTICES, data?.analysisStatus) ? ANALYSIS_NOTICES[data.analysisStatus] : undefined;
   return (
     <aside className="profile" aria-labelledby="profile-title" onKeyDown={(event) => {
       if (event.key === "Escape") onClose();
