@@ -236,10 +236,20 @@ p, h1, h2, h3 { margin: 0; }
 .search-results button:hover { background: #222c40; }
 .search-results p { padding: 12px; color: var(--muted); font-size: 14px; }
 
-.featured { margin-top: 32px; }
+.featured {
+  margin-top: 32px;
+  padding: 16px 12px 5px;
+  border: 1px solid #d6a05b44;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 0% 0%, #70243b66, transparent 76%),
+    linear-gradient(155deg, #2f1727, #141321 84%);
+  box-shadow: inset 0 1px 0 #f5cd641a, 0 12px 28px #09070e4d;
+}
 .featured h2 {
-  padding-bottom: 10px;
-  color: var(--muted);
+  padding: 0 8px 12px;
+  border-bottom: 1px solid #d6a05b3b;
+  color: var(--accent);
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.15em;
@@ -253,14 +263,15 @@ p, h1, h2, h3 { margin: 0; }
   width: 100%;
   background: transparent;
   border: 0;
-  border-bottom: 1px solid var(--soft-line);
+  color: #fff3dc;
   min-height: 59px;
-  padding: 8px 8px 8px 4px;
+  padding: 8px;
   text-align: left;
 }
 
-.country-link:first-of-type { border-top: 1px solid var(--soft-line); }
-.country-link:hover { background: rgba(151, 171, 217, 0.08); }
+.country-link + .country-link { border-top: 1px solid #d6a05b26; }
+.country-link:hover { background: #f5cd640d; }
+.country-link:focus-visible { outline-offset: -2px; }
 .country-flag {
   display: grid;
   place-items: center;
@@ -268,13 +279,11 @@ p, h1, h2, h3 { margin: 0; }
   width: 35px;
   height: 35px;
   border-radius: 7px;
-  border: 1px solid var(--soft-line);
-  background: #171f30;
+  border: 1px solid #d6a05b4d;
+  background: linear-gradient(140deg, #66243a, #311826);
   font-size: 17px;
 }
-.country-link-text { display: grid; gap: 3px; }
-.country-link-text strong { font-size: 14px; font-weight: 650; }
-.country-link-text small { color: var(--muted); font-size: 11px; }
+.country-link-text strong { font-size: 15px; font-weight: 650; }
 .country-link .link-arrow { margin-left: auto; }
 
 .link-arrow {
