@@ -335,10 +335,6 @@ export default function GlobeView() {
             })}
           </section>
 
-          <div className="atlas-flag">
-            <img src={`${import.meta.env.BASE_URL}macedonia-woven-flag.webp`} alt="Flag of North Macedonia" width="540" height="360" />
-          </div>
-
           {geometryState === "error" && (
             <div className="geometry-error" role="status">
               Country boundaries could not load. <button type="button" onClick={retryBoundaries}>Try again</button>

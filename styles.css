@@ -36,8 +36,34 @@ p, h1, h2, h3 { margin: 0; }
 }
 
 .atlas {
+  position: relative;
+  isolation: isolate;
   min-height: 100svh;
   background: radial-gradient(ellipse at 18% -22%, #351523 0, transparent 55%), #090d17;
+}
+
+.atlas::before {
+  --flag-width: clamp(1600px, 235svh, 2400px);
+  --sun-x: 35px;
+  --sun-y: 48px;
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: -1;
+  width: min(100%, 700px);
+  height: clamp(690px, 91svh, 880px);
+  content: "";
+  pointer-events: none;
+  background-image:
+    linear-gradient(90deg, #090d1773 0%, #090d17b8 47%, #090d17 95%),
+    linear-gradient(180deg, #090d172e 0%, transparent 26%, #090d17 82%),
+    url("/macedonia-woven-flag.webp");
+  background-repeat: no-repeat;
+  background-size: 100% 100%, 100% 100%, var(--flag-width) auto;
+  background-position:
+    0 0, 0 0,
+    calc(var(--sun-x) - var(--flag-width) * .502)
+    calc(var(--sun-y) - var(--flag-width) * .345);
+  mask-image: linear-gradient(90deg, #000 62%, transparent 100%);
 }
 
 .topbar {
@@ -210,24 +236,6 @@ p, h1, h2, h3 { margin: 0; }
 .search-results p { padding: 12px; color: var(--muted); font-size: 14px; }
 
 .featured { margin-top: 32px; }
-.atlas-flag {
-  display: grid;
-  place-items: center;
-  max-width: 230px;
-  margin: 12px auto 0;
-}
-.atlas-flag img {
-  display: block;
-  width: 100%;
-  height: auto;
-  filter: drop-shadow(0 13px 21px #090509c2);
-  transform-origin: 12% 50%;
-  animation: flag-drift 7s ease-in-out infinite;
-}
-@keyframes flag-drift {
-  0%, 100% { transform: rotate(-1deg); }
-  50% { transform: rotate(1deg) skewY(-1.5deg); }
-}
 .featured h2 {
   padding-bottom: 10px;
   color: var(--muted);
@@ -502,6 +510,12 @@ p, h1, h2, h3 { margin: 0; }
 }
 
 @media (max-width: 740px) {
+  .atlas::before {
+    --flag-width: 1240px;
+    --sun-x: 17px;
+    --sun-y: 33px;
+    height: 470px;
+  }
   .topbar { min-height: 60px; padding: 11px 18px; gap: 10px; }
   .brand { font-size: 21px; }
   .brand-mark { width: 32px; height: 32px; }
@@ -517,7 +531,6 @@ p, h1, h2, h3 { margin: 0; }
   .search-box input { font-size: 16px; }
   .map { order: 1; min-height: clamp(340px, 60svh, 520px); border-radius: 13px; }
   .featured { order: 2; margin-top: 4px; }
-  .atlas-flag { order: 3; width: min(56vw, 218px); margin-top: 0; }
   .map-caption { top: 11px; left: 11px; }
   .map-controls { right: 10px; bottom: 11px; }
   .map-help { bottom: 14px; left: 11px; }
@@ -544,6 +557,6 @@ p, h1, h2, h3 { margin: 0; }
 @keyframes profile-sheet-in { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .spinner, .atlas-flag img, .profile, .atlas:has(.profile)::after { animation: none; }
+  .spinner, .profile, .atlas:has(.profile)::after { animation: none; }
   .atlas:has(.profile) :is(.topbar, .workspace) { transition: none; }
 }
