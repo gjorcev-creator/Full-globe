@@ -271,7 +271,7 @@ export default function GlobeView() {
         <aside className="explorer" aria-labelledby="explorer-title">
           <div className="explorer-heading">
             <p className="eyebrow">World atlas</p>
-            <h1 id="explorer-title">Explore<br className="desktop-break" /> the world<span>.</span></h1>
+            <h1 id="explorer-title">World<br className="desktop-break" /> Diplomacy</h1>
             <p className="intro">Select a country to see its profile, news, official sources and analysis.</p>
           </div>
 
