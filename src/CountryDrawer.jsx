@@ -97,8 +97,23 @@ function TradeDirection({ title, trade, partner }) {
   </div>;
 }
 
+const DIASPORA_SOURCE_LABELS = {
+  host: "Destination statistics",
+  macedonian: "Macedonian official statistics",
+  international: "International statistics"
+};
+
+function DiasporaRecord({ year, count, measure, sources, tier }) {
+  return <div className="brief-record">
+    <p><strong>{count.toLocaleString()}</strong> · {year}</p>
+    <p>{measure}</p>
+    {tier && <p className="muted">{DIASPORA_SOURCE_LABELS[tier]}</p>}
+    <Citations sources={sources} label={`Statistics for ${year}`} />
+  </div>;
+}
+
 function BilateralSections({ brief, partner }) {
-  const { meetings = [], trade, diaspora = [] } = brief.reminder || {};
+  const { meetings = [], trade, diaspora = [], diasporaContext, politicalPriorities = [] } = brief.reminder || {};
   const points = brief.talkingPoints || [];
   if (brief.status === "not_applicable") {
     return <>
@@ -110,6 +125,18 @@ function BilateralSections({ brief, partner }) {
   return <>
     <section className="profile-section" aria-labelledby="bilateral-reminder-title">
       <h3 id="bilateral-reminder-title">Reminder · North Macedonia and {partner}</h3>
+      <div className="brief-group">
+        <h4>Political priorities</h4>
+        {politicalPriorities.length ? <ol className="brief-points">
+          {politicalPriorities.map(({ priority, title, text, sources }) => (
+            <li className="brief-record" key={priority}>
+              <h5>{title}</h5>
+              <p>{text}</p>
+              <Citations sources={sources} label={title} />
+            </li>
+          ))}
+        </ol> : <p className="muted">No verified findings are available for these priorities.</p>}
+      </div>
       <div className="brief-group">
         <h4>Direct bilateral meetings</h4>
         {meetings.length ? meetings.map(({ date, participants, discussion, sources }) => (
@@ -128,13 +155,17 @@ function BilateralSections({ brief, partner }) {
       </div>
       <div className="brief-group">
         <h4>Diaspora from Macedonia</h4>
-        {diaspora.length ? diaspora.map(({ year, count, measure, sources }) => (
-          <div className="brief-record" key={`${year}-${measure}`}>
-            <p><strong>{count.toLocaleString()}</strong> · {year}</p>
-            <p>{measure}</p>
-            <Citations sources={sources} label={`Diaspora statistics for ${year}`} />
-          </div>
-        )) : <p className="muted">No verified diaspora figure is available for this profile.</p>}
+        {diaspora.length ? diaspora.map((entry) => (
+          <DiasporaRecord key={`${entry.year}-${entry.measure}`} {...entry} />
+        )) : <>
+          <p className="muted">No verified count for people from North Macedonia is available.</p>
+          {diasporaContext && <>
+            <h5>General migration context</h5>
+            <p className="muted">These figures cover migrants from all origins.</p>
+            {diasporaContext.figures?.map((entry) => <DiasporaRecord key={`${entry.year}-${entry.measure}`} {...entry} />)}
+            <Citations sources={diasporaContext.sources} label="General migration datasets" />
+          </>}
+        </>}
       </div>
     </section>
     <section className="profile-section" aria-labelledby="bilateral-talking-title">
@@ -202,19 +233,18 @@ export default function CountryDrawer({ name, profile, onClose, onRetry }) {
             <button className="retry" type="button" onClick={onRetry}>Try again</button>
           </div>
         )}
-        {notice && <p className="analysis-notice" role="status">{notice}</p>}
+        {notice && section !== "overview" && <p className="analysis-notice" role="status">{notice}</p>}
         {showsSavedAnalysis && <p className="analysis-notice">This profile includes previously published analysis. Check source dates for the latest confirmed information.</p>}
-        {data && section === "overview" && <>
-          <Section title="General overview" content={data.general} sources={references?.general} empty="A country overview is unavailable." />
-          <Section title="Relations with the EU" content={data.eu} sources={references?.eu} empty="EU analysis is unavailable." />
-          <Section title="Relations with the United States" content={data.usa} sources={references?.usa} empty="US analysis is unavailable." />
-          <Section title="Relations with North Macedonia" content={data.mk} sources={references?.mk} empty="North Macedonia analysis is unavailable." />
-        </>}
+        {data && section === "overview" &&
+          <Section title="Summary" content={data.general} sources={references?.general} empty="A country summary is unavailable." />}
         {data && section === "sources" && <>
           <SourceList title="Geopolitical news" items={data.news} linkField="link" empty="No news is available for this profile." />
           <SourceList title="Official sources" items={data.officialSources} linkField="url" empty="No official sources are available for this profile." />
         </>}
         {data && section === "analysis" && <>
+          <Section title="Relations with the EU" content={data.eu} sources={references?.eu} empty="EU analysis is unavailable." />
+          <Section title="Relations with the United States" content={data.usa} sources={references?.usa} empty="US analysis is unavailable." />
+          <Section title="Relations with North Macedonia" content={data.mk} sources={references?.mk} empty="North Macedonia analysis is unavailable." />
           <Section title="Media analysis" content={data.mediaAnalysis} sources={references?.mediaAnalysis} empty="Media analysis is unavailable." />
           <Section title="Confidence note" content={data.confidenceNote} sources={references?.confidenceNote} empty="No confidence assessment is available." />
           {data.bilateralBrief ? <BilateralSections brief={data.bilateralBrief} partner={name} /> : <>
