@@ -76,16 +76,28 @@ function SourceList({ title, items, linkField, empty }) {
   );
 }
 
-function TradeDirection({ title, trade }) {
+function TradeDirection({ title, trade, partner }) {
+  const reporters = trade?.reporters && [
+    ["North Macedonia · State Statistical Office", trade.reporters.macedonia],
+    [`${partner} · Official trade statistics`, trade.reporters.partner],
+  ];
   return <div className="brief-record"><strong>{title}</strong>
-    {trade?.products?.length ? <>
+    {reporters ? reporters.map(([reporter, ranking]) => (
+      <div className="brief-record" key={reporter}>
+        <p>{reporter}</p>
+        {ranking?.products?.length ? <>
+          <ol className="brief-products">{ranking.products.map((product) => <li key={product}>{product}</li>)}</ol>
+          <Citations sources={ranking.sources} label={`${title} · ${reporter}`} />
+        </> : <p className="muted">No verified product ranking is available for this source.</p>}
+      </div>
+    )) : trade?.products?.length ? <>
       <ol className="brief-products">{trade.products.map((product) => <li key={product}>{product}</li>)}</ol>
       <Citations sources={trade.sources} label={title} />
     </> : <p className="muted">No verified product ranking is available.</p>}
   </div>;
 }
 
-function BilateralSections({ brief }) {
+function BilateralSections({ brief, partner }) {
   const { meetings = [], trade, diaspora = [] } = brief.reminder || {};
   const points = brief.talkingPoints || [];
   if (brief.status === "not_applicable") {
@@ -97,9 +109,9 @@ function BilateralSections({ brief }) {
 
   return <>
     <section className="profile-section" aria-labelledby="bilateral-reminder-title">
-      <h3 id="bilateral-reminder-title">Reminder</h3>
+      <h3 id="bilateral-reminder-title">Reminder · North Macedonia and {partner}</h3>
       <div className="brief-group">
-        <h4>Recent meetings with North Macedonia</h4>
+        <h4>Direct bilateral meetings</h4>
         {meetings.length ? meetings.map(({ date, participants, discussion, sources }) => (
           <div className="brief-record" key={`${date}-${participants}`}>
             <time dateTime={date}>{date}</time>
@@ -111,8 +123,8 @@ function BilateralSections({ brief }) {
       </div>
       <div className="brief-group">
         <h4>Trade with North Macedonia {trade && <span>· {trade.year}</span>}</h4>
-        <TradeDirection title="Top exports from North Macedonia" trade={trade?.exports} />
-        <TradeDirection title="Top imports into North Macedonia" trade={trade?.imports} />
+        <TradeDirection title={`Top exports from North Macedonia to ${partner}`} trade={trade?.exports} partner={partner} />
+        <TradeDirection title={`Top imports from ${partner} into North Macedonia`} trade={trade?.imports} partner={partner} />
       </div>
       <div className="brief-group">
         <h4>Diaspora from Macedonia</h4>
@@ -126,7 +138,7 @@ function BilateralSections({ brief }) {
       </div>
     </section>
     <section className="profile-section" aria-labelledby="bilateral-talking-title">
-      <h3 id="bilateral-talking-title">Talking points</h3>
+      <h3 id="bilateral-talking-title">Talking points · North Macedonia and {partner}</h3>
       {points.length ? <ol className="brief-points">
         {points.map(({ title, rationale, mkInstitution, counterpartInstitution, sources }) => (
           <li className="brief-record" key={title}>
@@ -205,7 +217,7 @@ export default function CountryDrawer({ name, profile, onClose, onRetry }) {
         {data && section === "analysis" && <>
           <Section title="Media analysis" content={data.mediaAnalysis} sources={references?.mediaAnalysis} empty="Media analysis is unavailable." />
           <Section title="Confidence note" content={data.confidenceNote} sources={references?.confidenceNote} empty="No confidence assessment is available." />
-          {data.bilateralBrief ? <BilateralSections brief={data.bilateralBrief} /> : <>
+          {data.bilateralBrief ? <BilateralSections brief={data.bilateralBrief} partner={name} /> : <>
             <Section title="Reminder" content={data.reminder} empty="No reminder has been added." />
             <Section title="Talking points" content={data.talkingPoints} empty="No talking points have been added." />
           </>}
