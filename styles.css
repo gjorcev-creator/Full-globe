@@ -559,3 +559,40 @@ p, h1, h2, h3 { margin: 0; }
   .spinner, .profile, .atlas:has(.profile)::after { animation: none; }
   .atlas:has(.profile) :is(.topbar, .workspace) { transition: none; }
 }
+
+.language-picker {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.atlas-count + .language-picker { margin-left: 0; }
+
+.language-picker button {
+  display: grid;
+  place-items: center;
+  width: 39px;
+  min-height: 38px;
+  padding: 0;
+  border: 1px solid var(--soft-line);
+  border-radius: 7px;
+  background: var(--surface);
+  cursor: pointer;
+  font-size: 20px;
+}
+
+.language-picker button:hover { background: var(--hover); }
+.language-picker button[aria-pressed="true"] { border-color: var(--accent); }
+
+.profile-header > :first-child { min-width: 0; }
+.profile-actions { display: flex; flex: 0 0 auto; align-items: flex-start; gap: 8px; }
+
+@media (max-width: 720px) {
+  .language-picker button { min-height: 44px; width: 40px; }
+}
+
+@media (max-width: 375px) {
+  .atlas-count { display: none; }
+  .atlas-count + .language-picker { margin-left: auto; }
+}

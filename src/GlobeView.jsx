@@ -1,6 +1,7 @@
 import { Component, useEffect, useMemo, useRef, useState } from "react";
 import Globe from "react-globe.gl";
 import CountryDrawer from "./CountryDrawer";
+import { LanguageContext, LanguagePicker, localizedCountry, translate } from "./language";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://globe-api-42cp.onrender.com").replace(/\/+$/, "");
 const EARTH_TEXTURE = "https://unpkg.com/three-globe@2.45.7/example/img/earth-blue-marble.jpg";
@@ -29,11 +30,6 @@ const COUNTRY_ALIASES = {
 function countryName(feature) {
   const name = feature.properties.name;
   return COUNTRY_ALIASES[name] || name;
-}
-
-function countryLabel(feature) {
-  const name = countryName(feature);
-  return name === "Macedonia" ? "North Macedonia" : name;
 }
 
 function searchKey(value) {
@@ -72,7 +68,7 @@ class GlobeBoundary extends Component {
 
   render() {
     if (this.state.failed) {
-      return <p className="map-message">The 3D globe is unavailable on this device. Use country search to open a profile.</p>;
+      return <p className="map-message">{this.props.message}</p>;
     }
     return this.props.children;
   }
@@ -85,6 +81,19 @@ export default function GlobeView() {
   const openerRef = useRef(null);
   const touchGesture = useRef(null);
   const suppressedTouches = useRef(new WeakSet());
+  const [language, setLanguage] = useState(() => {
+    try { return localStorage.getItem("geolens-language") === "en" ? "en" : "mk"; }
+    catch { return "mk"; }
+  });
+  const t = (phrase, values) => translate(language, phrase, values);
+  const countryLabel = (feature) => localizedCountry(countryName(feature), language);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.title = translate(language, "GeoLens Globe");
+    try { localStorage.setItem("geolens-language", language); } catch {}
+  }, [language]);
+
   const [size, setSize] = useState(null);
   const [countries, setCountries] = useState([]);
   const [geometryState, setGeometryState] = useState("loading");
@@ -141,11 +150,11 @@ export default function GlobeView() {
     if (!selected) return;
     const controller = new AbortController();
     let active = true;
-    const timer = setTimeout(() => controller.abort(), 105000);
+    const timer = setTimeout(() => controller.abort(), 145000);
 
     async function loadProfile() {
       try {
-        const response = await fetch(`${API_BASE}/country/${encodeURIComponent(countryName(selected))}`, {
+        const response = await fetch(`${API_BASE}/country/${encodeURIComponent(countryName(selected))}?lang=${language}`, {
           signal: controller.signal,
         });
         if (!response.ok) throw new Error("Country profile unavailable");
@@ -165,7 +174,7 @@ export default function GlobeView() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [selected, profileAttempt]);
+  }, [selected, profileAttempt, language]);
 
   useEffect(() => {
     if (!selected) return;
@@ -179,11 +188,11 @@ export default function GlobeView() {
   }, [selected]);
 
   const sortedCountries = useMemo(() =>
-    [...countries, EUROPEAN_UNION].sort((a, b) => countryLabel(a).localeCompare(countryLabel(b))), [countries]);
+    [...countries, EUROPEAN_UNION].sort((a, b) => localizedCountry(countryName(a), language).localeCompare(localizedCountry(countryName(b), language), language)), [countries, language]);
   const searchTerm = searchKey(query.trim());
   const results = searchTerm
     ? sortedCountries.filter((feature) =>
-      [countryLabel(feature), feature.properties.name, ...(QUICK_SEARCH_NAMES.get(countryName(feature)) || [])]
+      [countryLabel(feature), localizedCountry(countryName(feature), language === "mk" ? "en" : "mk"), feature.properties.name, ...(QUICK_SEARCH_NAMES.get(countryName(feature)) || [])]
         .some((name) => searchKey(name).includes(searchTerm))).slice(0, 8)
     : sortedCountries;
 
@@ -215,6 +224,12 @@ export default function GlobeView() {
         setShowResults(false);
       }
     });
+  }
+
+  function changeLanguage(next) {
+    if (next === language) return;
+    if (selected) setProfile({ status: "loading" });
+    setLanguage(next);
   }
 
   function zoom(multiplier) {
@@ -256,33 +271,35 @@ export default function GlobeView() {
   }
 
   return (
+    <LanguageContext.Provider value={{ language, setLanguage: changeLanguage, t }}>
     <main className="atlas">
       <header className="topbar">
-        <a className="brand" href={import.meta.env.BASE_URL} aria-label="GeoLens home">
+        <a className="brand" href={import.meta.env.BASE_URL} aria-label={t("GeoLens home")}>
           <span className="brand-mark" aria-hidden="true"><span /></span>
           <span>Geo<span>Lens</span></span>
         </a>
         <span className="topbar-divider" aria-hidden="true" />
-        <span className="topbar-label">Geopolitical atlas</span>
-        {geometryState === "ready" && <span className="atlas-count">{countries.length} mapped regions</span>}
+        <span className="topbar-label">{t("Geopolitical atlas")}</span>
+        {geometryState === "ready" && <span className="atlas-count">{t("{count} mapped regions", { count: countries.length })}</span>}
+        <LanguagePicker />
       </header>
 
       <div className="workspace">
         <aside className="explorer" aria-labelledby="explorer-title">
           <div className="explorer-heading">
-            <p className="eyebrow">World atlas</p>
-            <h1 id="explorer-title">World<br className="desktop-break" /> Diplomacy</h1>
-            <p className="intro">Select a country to see its profile, news, official sources and analysis.</p>
+            <p className="eyebrow">{t("World atlas")}</p>
+            <h1 id="explorer-title">{t("World")}<br className="desktop-break" /> {t("Diplomacy")}</h1>
+            <p className="intro">{t("Select a country to see its profile, news, official sources and analysis.")}</p>
           </div>
 
           <div className="country-picker" onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget)) setShowResults(false);
           }}>
-            <label className="sr-only" htmlFor="country-search">Search countries</label>
+            <label className="sr-only" htmlFor="country-search">{t("Search countries")}</label>
             <div className="search-box">
               <span className="search-icon" aria-hidden="true" />
               <input
-                id="country-search" ref={searchRef} value={query} placeholder="Search countries"
+                id="country-search" ref={searchRef} value={query} placeholder={t("Search countries")}
                 type="search" autoComplete="off" aria-controls={showResults ? "country-results" : undefined}
                 onChange={(event) => { setQuery(event.target.value); setShowResults(true); }}
                 onFocus={() => setShowResults(true)}
@@ -304,7 +321,7 @@ export default function GlobeView() {
               />
             </div>
             {showResults && geometryState === "ready" && (
-              <div className="search-results" id="country-results" aria-label="Matching countries" onKeyDown={(event) => {
+              <div className="search-results" id="country-results" aria-label={t("Matching countries")} onKeyDown={(event) => {
                 if (event.key === "Escape") {
                   searchRef.current.focus();
                   setShowResults(false);
@@ -314,13 +331,13 @@ export default function GlobeView() {
                   <button key={countryName(feature)} type="button" onClick={() => selectCountry(feature, searchRef.current)}>
                     {countryLabel(feature)} <span className="link-arrow" aria-hidden="true" />
                   </button>
-                )) : <p role="status">No countries match your search.</p>}
+                )) : <p role="status">{t("No countries match your search.")}</p>}
               </div>
             )}
           </div>
 
           <section className="featured" aria-labelledby="featured-title">
-            <h2 id="featured-title">Брзи пребарувања</h2>
+            <h2 id="featured-title">{t("Quick searches")}</h2>
             {QUICK_PROFILES.map((shortcut) => {
               const name = countryName(shortcut);
               const profile = sortedCountries.find((feature) => countryName(feature) === name) || shortcut;
@@ -328,7 +345,7 @@ export default function GlobeView() {
                 <button className="country-link" type="button" key={name}
                   onClick={(event) => selectCountry(profile, event.currentTarget)}>
                   <span className="country-flag" aria-hidden="true">{shortcut.flag}</span>
-                  <span className="country-link-text"><strong>{shortcut.label}</strong></span>
+                  <span className="country-link-text"><strong>{countryLabel(shortcut)}</strong></span>
                   <span className="link-arrow" aria-hidden="true" />
                 </button>
               );
@@ -337,16 +354,16 @@ export default function GlobeView() {
 
           {geometryState === "error" && (
             <div className="geometry-error" role="status">
-              Country boundaries could not load. <button type="button" onClick={retryBoundaries}>Try again</button>
+              {t("Country boundaries could not load.")} <button type="button" onClick={retryBoundaries}>{t("Try again")}</button>
             </div>
           )}
         </aside>
 
-        <section className="map" aria-label="Interactive world globe">
+        <section className="map" aria-label={t("Interactive world globe")}>
           <div className="map-light" aria-hidden="true" />
           <div className="map-stage" ref={stageRef} onPointerDownCapture={handlePointerDown}
             onPointerMoveCapture={trackTouch} onPointerUpCapture={handlePointerUp}>
-            <GlobeBoundary>
+            <GlobeBoundary message={t("The 3D globe is unavailable on this device. Use country search to open a profile.")}>
               {size && <Globe
                 ref={globeRef}
                 width={size.width}
@@ -374,23 +391,24 @@ export default function GlobeView() {
           </div>
           <div className="map-caption">
             <span className="map-caption-dot" aria-hidden="true" />
-            <span>{hovered ? countryLabel(hovered) : selected ? countryLabel(selected) : "Global view"}</span>
+            <span>{hovered ? countryLabel(hovered) : selected ? countryLabel(selected) : t("Global view")}</span>
           </div>
-          <div className="map-controls" aria-label="Globe controls">
-            <button type="button" onClick={() => zoom(0.72)} aria-label="Zoom in" title="Zoom in">+</button>
-            <button type="button" onClick={() => zoom(1.38)} aria-label="Zoom out" title="Zoom out">−</button>
-            <button type="button" onClick={() => resetGlobe()} aria-label="Reset globe view" title="Reset view">↺</button>
+          <div className="map-controls" aria-label={t("Globe controls")}>
+            <button type="button" onClick={() => zoom(0.72)} aria-label={t("Zoom in")} title={t("Zoom in")}>+</button>
+            <button type="button" onClick={() => zoom(1.38)} aria-label={t("Zoom out")} title={t("Zoom out")}>−</button>
+            <button type="button" onClick={() => resetGlobe()} aria-label={t("Reset globe view")} title={t("Reset view")}>↺</button>
           </div>
-          <p className="map-help"><span className="wide-help">Drag to rotate <b>·</b> Scroll to zoom</span><span className="touch-help">Drag to rotate <b>·</b> Pinch to zoom</span></p>
+          <p className="map-help"><span className="wide-help">{t("Drag to rotate")} <b>·</b> {t("Scroll to zoom")}</span><span className="touch-help">{t("Drag to rotate")} <b>·</b> {t("Pinch to zoom")}</span></p>
         </section>
       </div>
 
       {selected && drawerCountry === selected && (
         <CountryDrawer
-          name={countryLabel(selected)} profile={profile} onClose={closeCountry}
+          country={countryName(selected)} name={countryLabel(selected)} profile={profile} onClose={closeCountry}
           onRetry={() => { setProfile({ status: "loading" }); setProfileAttempt((attempt) => attempt + 1); }}
         />
       )}
     </main>
+    </LanguageContext.Provider>
   );
 }
