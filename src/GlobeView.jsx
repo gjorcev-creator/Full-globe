@@ -1,5 +1,4 @@
-import { Component, useEffect, useMemo, useRef, useState } from "react";
-import Globe from "react-globe.gl";
+import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import CountryDrawer from "./CountryDrawer";
 import { LanguageContext, LanguagePicker, localizedCountry, translate } from "./language";
 
@@ -7,6 +6,8 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://globe-api-42cp.o
 const EARTH_TEXTURE = "https://unpkg.com/three-globe@2.45.7/example/img/earth-blue-marble.jpg";
 const WORLD_VIEW = { lat: 13, lng: 12, altitude: 2.05 };
 const COUNTRY_ZOOM_DURATION = 850;
+const Globe = lazy(() => import("react-globe.gl"));
+const profileCache = new Map();
 const EUROPEAN_UNION = {
   properties: { name: "European Union" },
   label: "Европската Унија",
@@ -149,20 +150,47 @@ export default function GlobeView() {
   useEffect(() => {
     if (!selected) return;
     const controller = new AbortController();
+    const previewController = new AbortController();
+    const country = countryName(selected);
+    const key = `${country}:${language}`;
+    const url = `${API_BASE}/country/${encodeURIComponent(country)}`;
+    const cached = profileCache.get(key);
     let active = true;
+    let complete = false;
     const timer = setTimeout(() => controller.abort(), 145000);
+    const previewTimer = setTimeout(() => previewController.abort(), 8000);
+
+    if (cached) {
+      setProfile({ status: "loading", body: cached });
+    } else {
+      fetch(`${url}/preview?lang=${language}`, { signal: previewController.signal })
+        .then(async (response) => {
+          if (!response.ok) return;
+          const body = await response.json();
+          if (active && !complete && body.preview === true && body.country === country) {
+            setProfile((current) => ({ ...current, body }));
+          }
+        })
+        .catch(() => {})
+        .finally(() => clearTimeout(previewTimer));
+    }
 
     async function loadProfile() {
       try {
-        const response = await fetch(`${API_BASE}/country/${encodeURIComponent(countryName(selected))}?lang=${language}`, {
+        const response = await fetch(`${url}?lang=${language}`, {
           signal: controller.signal,
         });
         if (!response.ok) throw new Error("Country profile unavailable");
         const body = await response.json();
-        if (!body || typeof body.country !== "string") throw new Error("Invalid country profile");
-        if (active) setProfile({ status: "ready", body });
+        if (!body || body.country !== country) throw new Error("Invalid country profile");
+        if (active) {
+          complete = true;
+          previewController.abort();
+          profileCache.set(key, body);
+          setProfile({ status: "ready", body });
+        }
       } catch {
-        if (active) setProfile({ status: "error" });
+        if (active) setProfile((current) => ({ ...current, status: "error" }));
       } finally {
         clearTimeout(timer);
       }
@@ -172,7 +200,9 @@ export default function GlobeView() {
     return () => {
       active = false;
       clearTimeout(timer);
+      clearTimeout(previewTimer);
       controller.abort();
+      previewController.abort();
     };
   }, [selected, profileAttempt, language]);
 
@@ -364,6 +394,7 @@ export default function GlobeView() {
           <div className="map-stage" ref={stageRef} onPointerDownCapture={handlePointerDown}
             onPointerMoveCapture={trackTouch} onPointerUpCapture={handlePointerUp}>
             <GlobeBoundary message={t("The 3D globe is unavailable on this device. Use country search to open a profile.")}>
+              <Suspense fallback={<p className="map-message" role="status">{t("Loading the globe…")}</p>}>
               {size && <Globe
                 ref={globeRef}
                 width={size.width}
@@ -372,7 +403,7 @@ export default function GlobeView() {
                 globeImageUrl={EARTH_TEXTURE}
                 atmosphereColor="#5799e8"
                 atmosphereAltitude={0.16}
-                onGlobeReady={() => resetGlobe(0)}
+                onGlobeReady={() => selected ? moveCamera(countryView(selected, size), 0) : resetGlobe(0)}
                 polygonsData={countries}
                 polygonStrokeColor={(feature) => feature === selected ? "#fff0a8" : "rgba(248,195,83,0.88)"}
                 polygonCapColor={(feature) => {
@@ -387,6 +418,7 @@ export default function GlobeView() {
                   if (!suppressedTouches.current.has(event)) selectCountry(feature, searchRef.current);
                 }}
               />}
+              </Suspense>
             </GlobeBoundary>
           </div>
           <div className="map-caption">
@@ -405,7 +437,7 @@ export default function GlobeView() {
       {selected && drawerCountry === selected && (
         <CountryDrawer
           country={countryName(selected)} name={countryLabel(selected)} profile={profile} onClose={closeCountry}
-          onRetry={() => { setProfile({ status: "loading" }); setProfileAttempt((attempt) => attempt + 1); }}
+            onRetry={() => { setProfile((current) => ({ ...current, status: "loading" })); setProfileAttempt((attempt) => attempt + 1); }}
         />
       )}
     </main>

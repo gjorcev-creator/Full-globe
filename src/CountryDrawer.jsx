@@ -223,7 +223,7 @@ export default function CountryDrawer({ country, name, profile, onClose, onRetry
         </div>
       </header>
 
-      {profile.status === "ready" && (
+      {(profile.status !== "error" || data) && (
         <nav className="profile-nav" aria-label={t("Country profile sections")}>
           {SECTIONS.map(([id, label]) => (
             <button type="button" aria-pressed={section === id} key={id} onClick={() => {
@@ -236,24 +236,26 @@ export default function CountryDrawer({ country, name, profile, onClose, onRetry
 
       <div className="profile-body" ref={contentRef} aria-busy={profile.status === "loading"}>
         {profile.status === "loading" && (
-          <div role="status" className="profile-feedback"><span className="spinner" aria-hidden="true" /> {t("Loading country profile…")}</div>
+          <div role="status" className="profile-feedback"><span className="spinner" aria-hidden="true" /> {t(data ? "Loading the full analysis…" : "Loading country profile…")}</div>
         )}
         {profile.status === "error" && (
           <div className="profile-feedback" role="status">
-            <p>{t("We couldn’t load this country’s profile.")}</p>
+            <p>{t(data ? "The full analysis couldn’t load." : "We couldn’t load this country’s profile.")}</p>
             <button className="retry" type="button" onClick={onRetry}>{t("Try again")}</button>
           </div>
         )}
         {notice && section !== "overview" && <p className="analysis-notice" role="status">{notice}</p>}
         {data?.translationStatus === "unavailable" && <p className="analysis-notice" role="status">{t("Some content is shown in its original language because translation is unavailable.")}</p>}
         {showsSavedAnalysis && <p className="analysis-notice">{t("This profile includes previously published analysis. Check source dates for the latest confirmed information.")}</p>}
-        {data && section === "overview" &&
+        {data && section === "overview" && (!data.preview || data.general) &&
           <Section title={t("Summary")} content={data.general} sources={references?.general} empty={t("A country summary is unavailable.")} />}
         {data && section === "sources" && <>
-          <SourceList title={t("Geopolitical news")} items={data.news} linkField="link" empty={t("No news is available for this profile.")} />
-          <SourceList title={t("Official sources")} items={data.officialSources} linkField="url" empty={t("No official sources are available for this profile.")} />
+          {(!data.preview || data.news?.length > 0) &&
+            <SourceList title={t("Geopolitical news")} items={data.news} linkField="link" empty={t("No news is available for this profile.")} />}
+          {!data.preview &&
+            <SourceList title={t("Official sources")} items={data.officialSources} linkField="url" empty={t("No official sources are available for this profile.")} />}
         </>}
-        {data && section === "analysis" && <>
+        {data && !data.preview && section === "analysis" && <>
           <Section title={t("Relations with the EU")} content={data.eu} sources={references?.eu} empty={t("EU analysis is unavailable.")} />
           <Section title={t("Relations with the United States")} content={data.usa} sources={references?.usa} empty={t("US analysis is unavailable.")} />
           <Section title={t("Relations with North Macedonia")} content={data.mk} sources={references?.mk} empty={t("North Macedonia analysis is unavailable.")} />
