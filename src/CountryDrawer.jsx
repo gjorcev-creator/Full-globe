@@ -103,9 +103,10 @@ const DIASPORA_SOURCE_LABELS = {
   international: "International statistics"
 };
 
-function DiasporaRecord({ year, count, measure, sources, tier }) {
+function DiasporaRecord({ year, referenceDate, count, measure, sources, tier }) {
+  const date = referenceDate ? new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(new Date(referenceDate)) : year;
   return <div className="brief-record">
-    <p><strong>{count.toLocaleString()}</strong> · {year}</p>
+    <p><strong>{count.toLocaleString()}</strong> · {date}</p>
     <p>{measure}</p>
     {tier && <p className="muted">{DIASPORA_SOURCE_LABELS[tier]}</p>}
     <Citations sources={sources} label={`Statistics for ${year}`} />
