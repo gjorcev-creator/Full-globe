@@ -141,7 +141,7 @@ export default function GlobeView() {
     if (!selected) return;
     const controller = new AbortController();
     let active = true;
-    const timer = setTimeout(() => controller.abort(), 35000);
+    const timer = setTimeout(() => controller.abort(), 90000);
 
     async function loadProfile() {
       try {

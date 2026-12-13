@@ -153,6 +153,7 @@ export default function CountryDrawer({ name, profile, onClose, onRetry }) {
 
   const data = profile.body;
   const references = data?.analysisSources;
+  const showsSavedAnalysis = data?.refreshPending || Object.keys(data?.retainedAnalysis || {}).length > 0;
   const notice = data?.analysisIssue === "provider_quota"
     ? "AI analysis is paused because the provider quota has been reached. Available reporting is shown under News & sources."
     : Object.hasOwn(ANALYSIS_NOTICES, data?.analysisStatus) ? ANALYSIS_NOTICES[data.analysisStatus] : undefined;
@@ -190,6 +191,7 @@ export default function CountryDrawer({ name, profile, onClose, onRetry }) {
           </div>
         )}
         {notice && <p className="analysis-notice" role="status">{notice}</p>}
+        {showsSavedAnalysis && <p className="analysis-notice">This profile includes previously published analysis. Check source dates for the latest confirmed information.</p>}
         {data && section === "overview" && <>
           <Section title="General overview" content={data.general} sources={references?.general} empty="A country overview is unavailable." />
           <Section title="Relations with the EU" content={data.eu} sources={references?.eu} empty="EU analysis is unavailable." />
