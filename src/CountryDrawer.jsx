@@ -51,7 +51,8 @@ function articleUrl(value) {
 }
 
 function SourceList({ title, items, linkField, empty }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
+  const dateFormat = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" });
   const entries = Array.isArray(items) ? items.filter((item) => item && typeof item.title === "string") : [];
   return (
     <section className="profile-section">
@@ -62,7 +63,9 @@ function SourceList({ title, items, linkField, empty }) {
             const url = articleUrl(entry[linkField]);
             return (
               <li key={`${entry.title}-${index}`}>
-                {typeof entry.source === "string" && <p className="source-publisher">{entry.source}</p>}
+                {typeof entry.source === "string" && <p className="source-publisher">{entry.source}
+                  {Number.isFinite(Date.parse(entry.publishedAt)) && <> · <time dateTime={entry.publishedAt}>{dateFormat.format(Date.parse(entry.publishedAt))}</time></>}
+                </p>}
                 {url ? <a href={url} target="_blank" rel="noreferrer">{entry.title} <span className="link-arrow" aria-hidden="true" /></a> : <strong>{entry.title}</strong>}
                 {typeof entry.relevance === "string" && <p>{entry.relevance}</p>}
                 {typeof entry.analysis?.summary === "string" && <div className="article-analysis">
@@ -77,6 +80,41 @@ function SourceList({ title, items, linkField, empty }) {
       ) : <p className="muted">{empty}</p>}
     </section>
   );
+}
+
+function articleKey(link) {
+  try {
+    const url = new URL(link);
+    url.hostname = url.hostname.replace(/^www\./, "");
+    url.hash = "";
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^(?:utm_.+|fbclid|gclid|cmpid|at_medium|at_campaign)$/i.test(key)) url.searchParams.delete(key);
+    }
+    url.searchParams.sort();
+    return url.href.replace(/\/$/, "");
+  } catch {
+    return null;
+  }
+}
+
+function ProfileNews({ previewNews, fullNews }) {
+  const { t } = useLocale();
+  const analyses = new Map(fullNews?.filter((entry) => entry.analysis && articleKey(entry.link))
+    .map((entry) => [articleKey(entry.link), entry.analysis]));
+  const news = (previewNews?.items || []).map((entry) => ({ ...entry, analysis: analyses.get(articleKey(entry.link)) }));
+  const loading = !previewNews || previewNews.pending;
+  return <>
+    {loading && <p className="analysis-notice" role="status">{t("Loading recent news…")}</p>}
+    {previewNews?.translationStatus === "unavailable" && <p className="analysis-notice">{t("Some content is shown in its original language because translation is unavailable.")}</p>}
+    {[
+      ["international", "International news", "No recent international news was found."],
+      ["local", "Local news in English", "No recent local English-language news was found."],
+    ].map(([scope, title, empty]) => {
+      const articles = news.filter((entry) => entry.scope === scope);
+      return (!loading || articles.length > 0) &&
+        <SourceList key={scope} title={t(title)} items={articles} linkField="link" empty={t(empty)} />;
+    })}
+  </>;
 }
 
 function TradeDirection({ title, trade, partner }) {
@@ -191,7 +229,7 @@ function BilateralSections({ brief, partner }) {
   </>;
 }
 
-export default function CountryDrawer({ country, name, profile, onClose, onRetry }) {
+export default function CountryDrawer({ country, name, profile, previewNews, onClose, onRetry }) {
   const { t } = useLocale();
   const [section, setSection] = useState("overview");
   const titleRef = useRef(null);
@@ -203,6 +241,8 @@ export default function CountryDrawer({ country, name, profile, onClose, onRetry
   }, [country]);
 
   const data = profile.body;
+  const displayedLinks = new Set(previewNews?.items?.map((entry) => articleKey(entry.link)));
+  const otherArticleAnalyses = data?.news?.filter((entry) => entry.analysis && !displayedLinks.has(articleKey(entry.link))) || [];
   const references = data?.analysisSources;
   const showsSavedAnalysis = data?.refreshPending || Object.keys(data?.retainedAnalysis || {}).length > 0;
   const notice = data?.analysisIssue === "provider_quota"
@@ -249,10 +289,9 @@ export default function CountryDrawer({ country, name, profile, onClose, onRetry
         {showsSavedAnalysis && <p className="analysis-notice">{t("This profile includes previously published analysis. Check source dates for the latest confirmed information.")}</p>}
         {data && section === "overview" && (!data.preview || data.general) &&
           <Section title={t("Summary")} content={data.general} sources={references?.general} empty={t("A country summary is unavailable.")} />}
-        {data && section === "sources" && <>
-          {(!data.preview || data.news?.length > 0) &&
-            <SourceList title={t("Geopolitical news")} items={data.news} linkField="link" empty={t("No news is available for this profile.")} />}
-          {!data.preview &&
+        {section === "sources" && <>
+          <ProfileNews previewNews={previewNews} fullNews={data?.preview ? undefined : data?.news} />
+          {data && !data.preview &&
             <SourceList title={t("Official sources")} items={data.officialSources} linkField="url" empty={t("No official sources are available for this profile.")} />}
         </>}
         {data && !data.preview && section === "analysis" && <>
@@ -260,6 +299,8 @@ export default function CountryDrawer({ country, name, profile, onClose, onRetry
           <Section title={t("Relations with the United States")} content={data.usa} sources={references?.usa} empty={t("US analysis is unavailable.")} />
           <Section title={t("Relations with North Macedonia")} content={data.mk} sources={references?.mk} empty={t("North Macedonia analysis is unavailable.")} />
           <Section title={t("Media analysis")} content={data.mediaAnalysis} sources={references?.mediaAnalysis} empty={t("Media analysis is unavailable.")} />
+          {otherArticleAnalyses.length > 0 &&
+            <SourceList title={t("Article analyses")} items={otherArticleAnalyses} linkField="link" empty={t("No news is available for this profile.")} />}
           <Section title={t("Confidence note")} content={data.confidenceNote} sources={references?.confidenceNote} empty={t("No confidence assessment is available.")} />
           {data.bilateralBrief ? <BilateralSections brief={data.bilateralBrief} partner={name} /> : <>
             <Section title={t("Reminder")} content={data.reminder} empty={t("No reminder has been added.")} />

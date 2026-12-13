@@ -26,6 +26,12 @@ const COUNTRY_ALIASES = {
   "United States of America": "United States",
   USA: "United States",
   Czechia: "Czech Republic",
+  "Republic of Serbia": "Serbia",
+  "Russian Federation": "Russia",
+  "Syrian Arab Republic": "Syria",
+  "Viet Nam": "Vietnam",
+  "Korea, Republic of": "South Korea",
+  "Korea, Democratic People's Republic of": "North Korea",
 };
 
 function countryName(feature) {
@@ -105,6 +111,7 @@ export default function GlobeView() {
   const [selected, setSelected] = useState(null);
   const [drawerCountry, setDrawerCountry] = useState(null);
   const [profile, setProfile] = useState({ status: "idle" });
+  const [previewNews, setPreviewNews] = useState(null);
   const [profileAttempt, setProfileAttempt] = useState(0);
 
   useEffect(() => {
@@ -158,21 +165,32 @@ export default function GlobeView() {
     let active = true;
     let complete = false;
     const timer = setTimeout(() => controller.abort(), 145000);
-    const previewTimer = setTimeout(() => previewController.abort(), 8000);
+    const previewTimer = setTimeout(() => previewController.abort(), 35000);
 
     if (cached) {
       setProfile({ status: "loading", body: cached });
-    } else {
-      fetch(`${url}/preview?lang=${language}`, { signal: previewController.signal })
-        .then(async (response) => {
-          if (!response.ok) return;
-          const body = await response.json();
-          if (active && !complete && body.preview === true && body.country === country) {
-            setProfile((current) => ({ ...current, body }));
-          }
-        })
-        .catch(() => {})
-        .finally(() => clearTimeout(previewTimer));
+    }
+
+    async function fetchPreview(quick) {
+      const response = await fetch(`${url}/preview?lang=${language}${quick ? "&quick=1" : ""}`, {
+        signal: previewController.signal,
+      });
+      if (!response.ok) throw new Error("Preview unavailable");
+      const body = await response.json();
+      if (body.country !== country || body.preview !== true) throw new Error("Invalid country preview");
+      if (active && !complete && !cached) setProfile((current) => ({ ...current, body }));
+      if (active) setPreviewNews({ key, items: body.news, pending: body.newsPending, translationStatus: body.newsTranslationStatus });
+      return body.newsPending;
+    }
+
+    async function loadPreview() {
+      try {
+        if (await fetchPreview(true)) await fetchPreview(false);
+      } catch {
+        if (active) setPreviewNews((current) => current?.key === key ? { ...current, pending: false } : { key, items: [], pending: false });
+      } finally {
+        clearTimeout(previewTimer);
+      }
     }
 
     async function loadProfile() {
@@ -185,7 +203,6 @@ export default function GlobeView() {
         if (!body || body.country !== country) throw new Error("Invalid country profile");
         if (active) {
           complete = true;
-          previewController.abort();
           profileCache.set(key, body);
           setProfile({ status: "ready", body });
         }
@@ -196,6 +213,7 @@ export default function GlobeView() {
       }
     }
 
+    void loadPreview();
     void loadProfile();
     return () => {
       active = false;
@@ -436,7 +454,8 @@ export default function GlobeView() {
 
       {selected && drawerCountry === selected && (
         <CountryDrawer
-          country={countryName(selected)} name={countryLabel(selected)} profile={profile} onClose={closeCountry}
+            country={countryName(selected)} name={countryLabel(selected)} profile={profile}
+            previewNews={previewNews?.key === `${countryName(selected)}:${language}` ? previewNews : null} onClose={closeCountry}
             onRetry={() => { setProfile((current) => ({ ...current, status: "loading" })); setProfileAttempt((attempt) => attempt + 1); }}
         />
       )}
