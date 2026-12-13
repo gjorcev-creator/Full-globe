@@ -52,7 +52,7 @@ function articleUrl(value) {
 
 function SourceList({ title, items, linkField, empty }) {
   const { t, language } = useLocale();
-  const dateFormat = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" });
+  const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
   const entries = Array.isArray(items) ? items.filter((item) => item && typeof item.title === "string") : [];
   return (
     <section className="profile-section">
@@ -61,10 +61,13 @@ function SourceList({ title, items, linkField, empty }) {
         <ul className="source-list">
           {entries.map((entry, index) => {
             const url = articleUrl(entry[linkField]);
+            const calendarDate = typeof entry.publishedAt === "string" ? entry.publishedAt.slice(0, 10) : "";
+            const publicationDate = Date.parse(calendarDate);
+            const displayDate = Number.isFinite(publicationDate) && (language === "mk" ? calendarDate.split("-").reverse().join(".") : dateFormat.format(publicationDate));
             return (
               <li key={`${entry.title}-${index}`}>
                 {typeof entry.source === "string" && <p className="source-publisher">{entry.source}
-                  {Number.isFinite(Date.parse(entry.publishedAt)) && <> · <time dateTime={entry.publishedAt}>{dateFormat.format(Date.parse(entry.publishedAt))}</time></>}
+                  {displayDate && <> · <time dateTime={entry.publishedAt}>{displayDate}</time></>}
                 </p>}
                 {url ? <a href={url} target="_blank" rel="noreferrer">{entry.title} <span className="link-arrow" aria-hidden="true" /></a> : <strong>{entry.title}</strong>}
                 {typeof entry.relevance === "string" && <p>{entry.relevance}</p>}
